@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from kilix_chat import d3talk, diffusion, ollama, prompt
+from kilix_chat import d3talk, diffusion, ollama, prompt, qwen
 
 OLLAMA_PREFIX = "ollama:"
 D3TALK_PREFIX = "d3-talk:"
@@ -21,12 +21,13 @@ def catalog():
     rows += [(OLLAMA_PREFIX + name, f"{name}  [ollama]") for name in chat]
     # A decision model cannot chat by itself, so it is offered through d3-talk.
     rows += [(D3TALK_PREFIX + name, f"{name}  [d3-talk]") for name in decision]
+    rows.append((qwen.ID, qwen.LABEL))
     return rows
 
 
 def load(spec, *, device=None):
     """Open the model `spec` names: a diffusion GGUF path, ollama:NAME, or
-    d3-talk:NAME for an Ollama decision model.
+    d3-talk:NAME for an Ollama decision model, or the Kilix Qwen catalog id.
 
     Every part of kilix-chat opens models here, so this is the seam for
     anything that must know which model is about to use the GPU. A diffusion
@@ -66,7 +67,9 @@ class Budget:
 class Model:
     def __init__(self, spec, *, device=None):
         self.spec = spec
-        if spec.startswith(OLLAMA_PREFIX):
+        if spec == qwen.ID:
+            self.backend = qwen.Qwen()
+        elif spec.startswith(OLLAMA_PREFIX):
             self.backend = ollama.OllamaModel(spec[len(OLLAMA_PREFIX):])
         elif spec.startswith(D3TALK_PREFIX):
             self.backend = d3talk.D3TalkModel(spec[len(D3TALK_PREFIX):])

@@ -131,7 +131,7 @@ class MetadataTest(Fixture):
         nested.parent.mkdir()
         nested.write_bytes(gguf_bytes("llada-moe"))
         self.assertEqual(diffusion.local_models(), [(str(self.dream), "dream"), (str(nested), "llada-moe")])
-        self.assertEqual([spec for spec, _ in models.catalog()], [str(self.dream), str(nested)])
+        self.assertEqual([spec for spec, _ in models.catalog()], [str(self.dream), str(nested), "qwen3.5-4b-q4km"])
 
 
 class PromptTest(unittest.TestCase):
@@ -558,7 +558,8 @@ class WindowTest(Fixture):
     def test_keys_send_pick_and_cycle_lengths(self):
         chat = tui.Chat()
         chat.open_picker()
-        self.assertEqual([label for _, label in chat.choices], ["dream coder.gguf  [dream]"])
+        self.assertEqual([label for _, label in chat.choices],
+                         ["dream coder.gguf  [dream]", "Qwen3.5-4B Q4_K_M  [llama.cpp]"])
         tui.handle(chat, "\n")
         self.assertFalse(chat.picking)
         for key in "hey":
@@ -592,7 +593,8 @@ class WindowTest(Fixture):
     def test_cli_lists_models_and_asks(self):
         launcher = PROJECT / "kilix-chat"
         listed = subprocess.run([launcher, "models"], capture_output=True, text=True, timeout=20, check=True)
-        self.assertEqual(listed.stdout, f"dream coder.gguf  [dream]\t{self.dream}\n")
+        self.assertEqual(listed.stdout, f"dream coder.gguf  [dream]\t{self.dream}\n"
+                         "Qwen3.5-4B Q4_K_M  [llama.cpp]\tqwen3.5-4b-q4km\n")
         asked = subprocess.run([launcher, "--model", str(self.dream), "--max-tokens", "24", "ask", "ping"],
                                capture_output=True, text=True, timeout=20)
         self.assertEqual((asked.returncode, asked.stdout), (0, "Echo: ping\n"))
@@ -883,7 +885,7 @@ class CommandTest(Fixture):
         tui.handle(chat, "\t")
         self.assertEqual(chat.entry, "/context ")
         self.assertEqual(commands.hint("/s"), "/system  /steps  /save   (Tab completes)")
-        self.assertEqual(commands.hint("/model x"), "/model [GGUF|ollama:NAME|d3-talk:NAME] — choose a model, or switch to the one named")
+        self.assertEqual(commands.hint("/model x"), "/model [GGUF|ollama:NAME|d3-talk:NAME|qwen3.5-4b-q4km] — choose a model, or switch to the one named")
         self.assertEqual(commands.hint("/zz"), "Unknown command /zz. /help lists the commands.")
         screen = Screen()
         chat.status = "Ready."
@@ -1003,7 +1005,8 @@ class D3TalkTest(Fixture):
     def test_decision_models_are_offered_through_d3_talk_and_the_rest_through_ollama(self):
         rows = [row for row in models.catalog() if not row[0].endswith(".gguf")]
         self.assertEqual(rows, [("ollama:old:1", "old:1  [ollama]"), ("ollama:small:v2", "small:v2  [ollama]"),
-                                ("d3-talk:d3:2b", "d3:2b  [d3-talk]")])
+                                ("d3-talk:d3:2b", "d3:2b  [d3-talk]"),
+                                ("qwen3.5-4b-q4km", "Qwen3.5-4B Q4_K_M  [llama.cpp]")])
         self.assertEqual(ollama.local_models(), ["old:1", "small:v2"])
         ranked, tokens = ollama.decide("d3:2b", "state", "Which?", {"a": "x", "b": self.wanted})
         self.assertEqual(([key for key, _ in ranked], tokens), (["b", "a"], 7))

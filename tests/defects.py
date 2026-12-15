@@ -14,6 +14,21 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[1]
 S = "src/kilix_chat/"
 
+# Both protocols now run a cancellable worker. Include the surrounding
+# Ollama control flow so each mutation still changes exactly one site.
+OLLAMA_ERROR = """                except Exception as error:   # a bug still answers the client, never drops it
+                    result["error"] = f"kilix-chat failed: {type(error).__name__}: {error}"
+                    if log:
+                        log(result["error"])
+
+            worker = threading.Thread(target=work, daemon=True)
+            worker.start()
+            if not stream:"""
+OLLAMA_DISCONNECT = """                cancel.set()
+                worker.join()
+
+    return Handler"""
+
 DEFECTS = [
     ("array metadata is skipped by element count only",
      S + "gguf.py", "_read(source, struct.calcsize(_SCALARS[inner]) * count)", "_read(source, struct.calcsize(_SCALARS[inner]))"),
@@ -64,10 +79,9 @@ DEFECTS = [
     ("a failed Ollama stream ends without an error line",
      S + "server.py", '                    self.line({"error": result["error"]})\n', ""),
     ("an unexpected failure drops the Ollama client",
-     S + "server.py", "                except Exception as error:   # a bug still answers the client, never drops it\n",
-     "                except ZeroDivisionError as error:\n"),
+     S + "server.py", OLLAMA_ERROR, OLLAMA_ERROR.replace("except Exception", "except ZeroDivisionError")),
     ("a client that leaves does not stop the reply",
-     S + "server.py", "                cancel.set()\n                worker.join()", "                worker.join()"),
+     S + "server.py", OLLAMA_DISCONNECT, OLLAMA_DISCONNECT.replace("                cancel.set()\n", "")),
     ("Ollama tool call arguments are a JSON string",
      S + "server.py", '"arguments": json.loads(c["function"]["arguments"])}}', '"arguments": c["function"]["arguments"]}}'),
     ("/api/tags lists the file's model name, not the alias",
@@ -264,6 +278,14 @@ DEFECTS = [
      S + "models.py", "            dropped += 1\n", "            dropped = 1\n"),
     ("the window of a loaded Ollama model is ignored",
      S + "ollama.py", 'if self.name in (row.get("name"), row.get("model")) and', "if False and"),
+    ("the 4B catalog offer disappears",
+     S + "models.py", "    rows.append((qwen.ID, qwen.LABEL))\n", ""),
+    ("a mismatched Qwen manifest is accepted",
+     S + "qwen.py", 'record["manifest_digest"] == MANIFEST', 'True'),
+    ("the server receives only a quarter of the Qwen context",
+     S + "qwen.py", '"--ctx", str(CONTEXT)', '"--ctx", "8192"'),
+    ("a Qwen reply loses its streamed text",
+     S + "qwen.py", 'text += token', 'text += ""'),
     ("num_ctx in an Ollama model's parameters is ignored",
      S + "ollama.py", 'if key == "num_ctx" and value.strip().isdigit():', "if False:"),
 ]

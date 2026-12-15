@@ -418,3 +418,17 @@ Ollama keeps a large model loaded.
 make test       # offline: stand-ins for llama-diffusion-cli and a decision model
 make defects    # every planted defect must turn the suite red
 ```
+
+### Qwen3.5-4B Q4_K_M with llama.cpp
+
+Run `kilix-chat setup-qwen` in a terminal to review the terms and decide
+whether to install the shared Kilix model. Opening the picker never starts
+a download. Select Qwen3.5-4B there, or ask a question directly.
+
+```sh
+kilix-chat --model qwen3.5-4b-q4km ask "What is a checksum?"
+```
+
+Each reply verifies the receipt and files, starts a private loopback server
+with a 32,768-token context and stops it when the reply finishes. The first
+reply may take longer while Kilix builds its llama.cpp runtime.

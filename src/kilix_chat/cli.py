@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import argparse
 import sys
+import subprocess
+
+from kilix_chat import qwen
 
 from kilix_chat import __version__
 from kilix_chat.models import Model, catalog
@@ -11,11 +14,12 @@ from kilix_chat.models import Model, catalog
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="kilix-chat", description=__doc__)
     parser.add_argument("--version", action="version", version=f"kilix-chat {__version__}")
-    parser.add_argument("--model", help="a diffusion GGUF path, ollama:NAME, or d3-talk:NAME for a decision model")
+    parser.add_argument("--model", help=f"a diffusion GGUF path, ollama:NAME, d3-talk:NAME or {qwen.ID}")
     parser.add_argument("--device", help="llama.cpp device for diffusion models, for example Vulkan1")
     parser.add_argument("--max-tokens", type=int, default=256, help="reply length in tokens (default 256)")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("models", help="list the models kilix-chat can open")
+    sub.add_parser("setup-qwen", help="review the Kilix terms and install Qwen3.5-4B if wanted")
     ask = sub.add_parser("ask", help="print one reply to one message")
     ask.add_argument("message")
     ask.add_argument("--system", default="")
@@ -25,6 +29,12 @@ def main(argv=None):
     serve.add_argument("--alias", help="model ID reported to clients (default: the file name)")
     args = parser.parse_args(argv)
 
+    if args.command == "setup-qwen":
+        try:
+            return subprocess.call(["kilix", "models", "ensure", qwen.ID])
+        except OSError as error:
+            print(f"kilix-chat: {error}", file=sys.stderr)
+            return 1
     if args.command == "models":
         for spec, label in catalog():
             print(f"{label}\t{spec}")
